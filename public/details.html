@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Service Record Details</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f0f4f8; padding: 30px 16px; }
+    .card { background: white; padding: 32px; border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.1); max-width: 560px; margin: 0 auto; }
+    h2 { color: #1a73e8; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
+    td { padding: 9px 12px; font-size: 14px; border-bottom: 1px solid #eee; }
+    td:first-child { font-weight: 600; color: #444; width: 45%; }
+    .badge { display: inline-block; padding: 3px 12px; border-radius: 20px;
+             font-size: 13px; font-weight: 600; text-transform: capitalize; }
+    .pending    { background: #fff3e0; color: #e65100; }
+    .in-progress { background: #e3f2fd; color: #1565c0; }
+    .resolved   { background: #e8f5e9; color: #2e7d32; }
+    .closed     { background: #fce4ec; color: #880e4f; }
+    h3 { color: #333; margin-bottom: 16px; }
+    label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: #333; }
+    select, input[type=text] {
+      width: 100%; padding: 10px; border: 1px solid #ccc;
+      border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
+    button.update { width: 100%; padding: 12px; background: #34a853; color: white;
+                    border: none; border-radius: 8px; font-size: 15px; cursor: pointer; }
+    button.update:hover { background: #2d9146; }
+    .blocked-msg { background: #fce4ec; color: #c62828; padding: 14px;
+                   border-radius: 8px; font-size: 14px; margin-top: 10px; }
+    .error-msg { color: #d32f2f; font-size: 13px; margin-bottom: 8px; min-height: 18px; }
+    a.back { display: block; text-align: center; margin-top: 18px;
+             color: #1a73e8; text-decoration: none; font-size: 14px; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h2>📋 Service Record</h2>
+
+  <table id="recordTable"></table>
+
+  <div id="updateSection"></div>
+
+  <a href="search.html" class="back">← Search Another Record</a>
+</div>
+
+<script>
+  const record = JSON.parse(sessionStorage.getItem('serviceRecord') || 'null');
+
+  if (!record) {
+    window.location.href = 'search.html';
+  } else {
+    // Render detail table
+    const fields = [
+      ['Service Request ID', record.serviceRequestId],
+      ['Customer ID',        record.customerId],
+      ['Customer Name',      record.customerName],
+      ['Address',            record.address],
+      ['Panel Count',        record.panelCount],
+      ['Registered Date',    record.registeredDate],
+      ['Service Slot',       record.serviceSlot],
+      ['Issue Category',     record.issueCategory],
+      ['Status',             `<span class="badge ${record.status}">${record.status}</span>`]
+    ];
+
+    document.getElementById('recordTable').innerHTML = fields
+      .map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`)
+      .join('');
+
+    // Show update form or blocked message
+    const sec = document.getElementById('updateSection');
+    if (record.status === 'pending') {
+      sec.innerHTML = `
+        <h3>✏️ Update Record</h3>
+        <label>Service Slot</label>
+        <select id="newSlot">
+          <option value="Morning (9AM-12PM)">Morning (9AM–12PM)</option>
+          <option value="Afternoon (2PM-5PM)">Afternoon (2PM–5PM)</option>
+          <option value="Evening (5PM-7PM)">Evening (5PM–7PM)</option>
+        </select>
+        <label>Issue Category</label>
+        <input type="text" id="newIssue" placeholder="e.g. Panel Cleaning">
+        <div class="error-msg" id="updateErr"></div>
+        <button class="update" onclick="submitUpdate()">Update Record</button>
+      `;
+      // Pre-fill
+      document.getElementById('newSlot').value  = record.serviceSlot || '';
+      document.getElementById('newIssue').value = record.issueCategory || '';
+    } else {
+      sec.innerHTML = `<div class="blocked-msg">⚠️ Updates are not allowed. This record has status <strong>${record.status}</strong>. Only <strong>pending</strong> records can be modified.</div>`;
+    }
+  }
+
+  async function submitUpdate() {
+    const serviceSlot   = document.getElementById('newSlot').value.trim();
+    const issueCategory = document.getElementById('newIssue').value.trim();
+    const errEl = document.getElementById('updateErr');
+    errEl.textContent = '';
+
+    if (!issueCategory) {
+      errEl.textContent = 'Issue category cannot be empty.';
+      return;
+    }
+
+    try {
+      const res  = await fetch(`/api/service/${record.serviceRequestId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serviceSlot, issueCategory })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        sessionStorage.setItem('failureReason', data.error);
+        window.location.href = 'failure.html';
+        return;
+      }
+
+      sessionStorage.setItem('successRecord', JSON.stringify(data.record));
+      window.location.href = 'success.html';
+
+    } catch (err) {
+      errEl.textContent = 'Server error. Please try again.';
+    }
+  }
+</script>
+</body>
+</html>

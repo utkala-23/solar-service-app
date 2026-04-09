@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Search Record</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f0f4f8;
+           display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    .card { background: white; padding: 36px; border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.1); max-width: 440px; width: 90%; }
+    h2 { color: #1a73e8; margin-bottom: 20px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; color: #333; font-size: 14px; }
+    input  { width: 100%; padding: 10px 12px; border: 1px solid #ccc;
+             border-radius: 6px; font-size: 15px; margin-bottom: 6px; }
+    input:focus { outline: none; border-color: #1a73e8; }
+    .error-msg { color: #d32f2f; font-size: 13px; margin-bottom: 12px; min-height: 18px; }
+    button { width: 100%; padding: 12px; background: #1a73e8; color: white;
+             border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-top: 8px; }
+    button:hover { background: #1558b0; }
+    .hint { font-size: 12px; color: #888; margin-bottom: 16px; }
+    a.back { display: block; text-align: center; margin-top: 16px;
+             color: #1a73e8; text-decoration: none; font-size: 14px; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h2>🔍 Search Service Record</h2>
+  <p class="hint">Try: SR1001 / CU201 &nbsp;|&nbsp; SR1003 / CU203 (pending) &nbsp;|&nbsp; SR1002 / CU202 (resolved)</p>
+
+  <label for="srId">Service Request ID</label>
+  <input type="text" id="srId" placeholder="e.g. SR1001">
+  <div class="error-msg" id="srErr"></div>
+
+  <label for="custId">Customer ID</label>
+  <input type="text" id="custId" placeholder="e.g. CU201">
+  <div class="error-msg" id="custErr"></div>
+
+  <div class="error-msg" id="apiErr"></div>
+
+  <button onclick="searchRecord()">Search</button>
+  <a href="index.html" class="back">← Back to Home</a>
+</div>
+
+<script>
+  async function searchRecord() {
+    const srId   = document.getElementById('srId').value.trim();
+    const custId = document.getElementById('custId').value.trim();
+
+    // Reset errors
+    document.getElementById('srErr').textContent   = '';
+    document.getElementById('custErr').textContent = '';
+    document.getElementById('apiErr').textContent  = '';
+
+    // Client-side validation
+    let valid = true;
+    if (!srId) {
+      document.getElementById('srErr').textContent = 'Service Request ID is required.';
+      valid = false;
+    }
+    if (!custId) {
+      document.getElementById('custErr').textContent = 'Customer ID is required.';
+      valid = false;
+    }
+    if (!valid) return;
+
+    try {
+      const res  = await fetch(`/api/service/${srId}/${custId}`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        // Redirect to failure page with reason
+        sessionStorage.setItem('failureReason', data.error);
+        window.location.href = 'failure.html';
+        return;
+      }
+
+      // Store record and go to details
+      sessionStorage.setItem('serviceRecord', JSON.stringify(data));
+      window.location.href = 'details.html';
+
+    } catch (err) {
+      document.getElementById('apiErr').textContent = 'Unable to reach server. Is it running?';
+    }
+  }
+
+  // Allow Enter key to submit
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') searchRecord(); });
+</script>
+</body>
+</html>
